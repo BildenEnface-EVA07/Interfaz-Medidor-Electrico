@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard - Consumo Eléctrico</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body {
+      background-color: #fdfdf5;
+      font-family: Arial, sans-serif;
+    }
+    .navbar {
+      background-color: #0d6efd;
+    }
+    .navbar-nav .nav-link.active {
+      font-weight: bold;
+      border-bottom: 3px solid #fff;
+    }
+    .card-custom {
+      border-radius: 20px;
+      background: #fff8dc;
+      box-shadow: 0px 2px 6px rgba(0,0,0,0.15);
+      padding: 15px;
+    }
+    .circle-reading {
+      width: 120px;
+      height: 120px;
+      border: 6px solid limegreen;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      font-weight: bold;
+    }
+    .circle-reading small {
+      font-size: 12px;
+      color: gray;
+    }
+    .status-dot {
+      width: 12px;
+      height: 12px;
+      background: limegreen;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 5px;
+    }
+    .chart-container {
+      border-radius: 20px;
+      background: #fff8dc;
+      box-shadow: 0px 2px 6px rgba(0,0,0,0.15);
+      padding: 15px;
+    }
+  </style>
+</head>
+<body>
+
+
+  <nav class="navbar navbar-expand-lg navbar-dark">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">⚡</a>
+      <div class="collapse navbar-collapse">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="#">Inicio</a></li>
+          <li class="nav-item"><a class="nav-link active" href="#">Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link" href="#">Guardados</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+
+  <div class="container mt-4">
+
+    <div class="row">
+
+      <div class="col-md-6">
+        <div class="card-custom d-flex align-items-center">
+          <div class="circle-reading me-3">
+            <span id="lastValue">--</span>
+            <small>W</small>
+            <small>Bajo Consumo</small>
+          </div>
+          <div>
+            <p class="mb-1"><strong>Última Lectura:</strong> <span id="lastDate">--/--/---- --:--</span></p>
+            <p class="mb-1"><span class="status-dot"></span>En Línea</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="card-custom">
+          <h5 class="mb-3 text-center">Últimas 7 Lecturas</h5>
+          <canvas id="lastSevenChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="row mt-4">
+      <div class="col-12">
+        <div class="card-custom">
+          <h5 class="text-center mb-3">Tabla de Últimas 7 Lecturas</h5>
+          <table class="table table-striped">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Hora</th>
+                <th>Consumo (W)</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-lecturas"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="row mt-4">
+      <div class="col-12">
+        <div class="chart-container">
+          <h5 class="text-center mb-3">Historial de Consumos (Últimos 7 días)</h5>
+          <canvas id="historyChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    //ultimas 7 lecturas
+    const ctxLastSeven = document.getElementById('lastSevenChart');
+    const lastSevenChart = new Chart(ctxLastSeven, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'Consumo (W)',
+          data: [],
+          borderColor: 'limegreen',
+          backgroundColor: 'rgba(0,255,0,0.2)',
+          tension: 0.3,
+          fill: true,
+          pointRadius: 5,
+          pointBackgroundColor: 'green'
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+
+    //historial semanal
+    const ctxHistory = document.getElementById('historyChart');
+    const historyChart = new Chart(ctxHistory, {
+      type: 'bar',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'Consumo (W)',
+          data: [],
+          backgroundColor: 'cyan'
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+
+    // Función para cargar desde IPFS
+    async function loadFromIPFS(cid) {
+      try {
+        const res = await fetch(`/api/ipfs/${cid}`);
+        const data = await res.json();
+
+        const lecturas = data.lecturas;
+
+        // ultima lectura
+        const ultima = lecturas[lecturas.length - 1];
+        document.getElementById("lastValue").textContent = ultima.consumo;
+        document.getElementById("lastDate").textContent = `${ultima.fecha} ${ultima.hora}`;
+
+        // Tabla últimas 7
+        const tabla = document.getElementById("tabla-lecturas");
+        tabla.innerHTML = "";
+        lecturas.slice(-7).reverse().forEach(l => {
+          const row = `<tr>
+            <td>${l.fecha}</td>
+            <td>${l.hora}</td>
+            <td>${l.consumo} W</td>
+          </tr>`;
+          tabla.innerHTML += row;
+        });
+
+        //ultimas 7
+        const labels = lecturas.slice(-7).map(l => l.fecha + " " + l.hora);
+        const values = lecturas.slice(-7).map(l => l.consumo);
+        lastSevenChart.data.labels = labels;
+        lastSevenChart.data.datasets[0].data = values;
+        lastSevenChart.update();
+
+        // Historial semanal
+        const consumosPorDia = {};
+        lecturas.forEach(l => {
+          if (!consumosPorDia[l.fecha]) consumosPorDia[l.fecha] = 0;
+          consumosPorDia[l.fecha] += l.consumo;
+        });
+        const labelsHist = Object.keys(consumosPorDia).slice(-7);
+        const valuesHist = Object.values(consumosPorDia).slice(-7);
+        historyChart.data.labels = labelsHist;
+        historyChart.data.datasets[0].data = valuesHist;
+        historyChart.update();
+
+      } catch (err) {
+        console.error("Error cargando desde IPFS:", err);
+      }
+    }
+
+    // cid de archivo de porueba
+    loadFromIPFS("bafkreicpmix2pnjrbigiknnxwv6yqdxtufljxfktufnw45mhmnwqoe7dfq");
+  </script>
+</body>
+</html>
