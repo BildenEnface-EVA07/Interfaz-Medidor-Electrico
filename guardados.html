@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Guardados</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 font-sans">
+
+<nav class="bg-blue-600 text-white">
+  <div class="w-full">
+  <div class="flex items-center h-12 space-x-8 px-2">
+    <a href="index.html" class="font-bold text-lg">⚡</a>
+    <div class="flex space-x-6">
+      <a href="#" class="hover:underline">Inicio</a>
+      <a href="index.html" class="hover:underline">Dashboard</a>
+      <a href="guardados.html" class="border-b-2 border-white font-semibold">Guardados</a>
+    </div>
+  </div>
+</div>
+
+</nav>
+
+
+
+  <div class="flex h-screen">
+    <!-- Lista de Fechas -->
+    <aside class="w-1/4 bg-yellow-50 border-r border-gray-300 p-4 overflow-y-auto">
+      <h2 class="font-bold mb-4 text-gray-700">Registros</h2>
+      <ul id="dateList" class="space-y-2">
+        <!-- Fechas dinámicas -->
+      </ul>
+    </aside>
+
+    <!-- Panel Gráficas -->
+    <main class="flex-1 p-6">
+      <div class="bg-white shadow-lg rounded-lg p-4 h-full flex flex-col items-center justify-center">
+        <canvas id="chartDia" class="w-full h-64"></canvas>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const dateList = document.getElementById("dateList");
+    const ctx = document.getElementById("chartDia").getContext("2d");
+
+    // Inicializa la gráfica vacía
+    let chart = new Chart(ctx, {
+      type: "line",
+      data: { labels: [], datasets: [{ label: "Consumo (kWh)", data: [], borderColor: "blue", fill: false }] },
+      options: { responsive: true, plugins: { legend: { display: true } } }
+    });
+
+    // --- Cargar datos desde el backend ---
+   async function loadFromIPFS(cid) {
+  try {  
+    const response = await fetch(`/api/ipfs/${cid}`);
+    const data = await response.json();
+    const lecturas = data.lecturas; // 👈 importante
+
+    // Agrupamos las lecturas por fecha
+    const fechasUnicas = [...new Set(lecturas.map(l => l.fecha))];
+
+    fechasUnicas.forEach(fecha => {
+      const li = document.createElement("li");
+      li.className = "cursor-pointer p-2 rounded hover:bg-blue-100";
+      li.textContent = `Registro ${fecha}`;
+      li.onclick = () => mostrarLecturas(lecturas, fecha);
+      dateList.appendChild(li);
+    });
+
+  } catch (err) {
+    console.error("Error cargando datos:", err);
+  }
+}
+
+// Mostrar lecturas de un día
+function mostrarLecturas(lecturas, fecha) {
+  const datos = lecturas.filter(l => l.fecha === fecha);
+  const horas = datos.map(d => d.hora);
+  const valores = datos.map(d => d.consumo);
+
+  chart.data.labels = horas;
+  chart.data.datasets[0].data = valores;
+  chart.update();
+}
+
+
+// Ejecutar al cargar la página
+loadFromIPFS("bafkreicpmix2pnjrbigiknnxwv6yqdxtufljxfktufnw45mhmnwqoe7dfq");
+
+  </script>
+</body>
+</html>
